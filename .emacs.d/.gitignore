@@ -34,5 +34,6 @@
 /**/*.elc
 /eclipse.jdt.ls/
 /eshell/
+/.claude/
 /.serena/
 /.backup/

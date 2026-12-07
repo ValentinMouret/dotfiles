@@ -68,13 +68,16 @@
 (use-package magit-delta
   :if (executable-find "delta")
   :after magit
-  :custom
-  (magit-delta-delta-args
-   `("--no-gitconfig"
-     "--max-line-distance" "0.6"
-     "--true-color" ,(if xterm-color--support-truecolor "always" "never")
-     "--color-only"))
-  :hook (magit-mode . magit-delta-mode))
+  :hook (magit-mode . magit-delta-mode)
+  :config
+  ;; `magit-delta' requires `xterm-color', so truecolor support is known here.
+  (setq magit-delta-delta-args
+        `("--no-gitconfig"
+          "--max-line-distance" "0.6"
+          "--true-color" ,(if (bound-and-true-p xterm-color--support-truecolor)
+                              "always"
+                            "never")
+          "--color-only")))
 
 (use-package diff-hl
   :hook ((after-init . global-diff-hl-mode)
@@ -83,14 +86,14 @@
   :custom
   (diff-hl-disable-on-remote t)
   (diff-hl-fringe-bmp-function #'my/diff-hl-thick-fringe-bitmap)
+  :custom-face
+  (diff-hl-insert
+   ((t (:inherit success :foreground unspecified :background unspecified))))
+  (diff-hl-delete
+   ((t (:inherit error :foreground unspecified :background unspecified))))
+  (diff-hl-change
+   ((t (:inherit warning :foreground unspecified :background unspecified))))
   :config
-  (custom-set-faces
-   '(diff-hl-insert
-     ((t (:inherit success :foreground unspecified :background unspecified))))
-   '(diff-hl-delete
-     ((t (:inherit error :foreground unspecified :background unspecified))))
-   '(diff-hl-change
-     ((t (:inherit warning :foreground unspecified :background unspecified)))))
   (diff-hl-flydiff-mode 1))
 
 (use-package forge

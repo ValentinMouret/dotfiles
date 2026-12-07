@@ -39,8 +39,7 @@
   :mode (("\\.ts\\'" . typescript-ts-mode)
          ("\\.tsx\\'" . tsx-ts-mode))
   :custom
-  (typescript-indent-level 2)
-  (indent-tabs-mode nil)
+  (typescript-ts-mode-indent-offset 2)
   :hook ((typescript-ts-mode . vm/typescript-mode-setup)
          (typescript-ts-mode . vm/eglot-ensure-file-buffer)
          (tsx-ts-mode . vm/typescript-mode-setup)

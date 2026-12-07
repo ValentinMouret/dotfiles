@@ -80,10 +80,6 @@
   (expand-file-name "cookies" vm/url-directory)
   "File for URL cookie storage.")
 
-(defconst *sys/linux?*
-  (eq system-type 'gnu/linux)
-  "Are we running on a GNU/Linux system?")
-
 (defconst *sys/mac?*
   (eq system-type 'darwin)
   "Are we running on a Mac system?")

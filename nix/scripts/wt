@@ -1,0 +1,359 @@
+#!/bin/bash
+set -euo pipefail
+
+PROJECT_ROOT=""
+GIT_DIR=""
+MAIN_WORKTREE=""
+
+find_project_root() {
+    local dir="$PWD"
+    while [[ "$dir" != "/" ]]; do
+        [[ -d "$dir/.bare" ]] && {
+            echo "$dir"
+            return
+        }
+        dir=$(dirname "$dir")
+    done
+
+    local toplevel
+    toplevel=$(git rev-parse --show-toplevel 2>/dev/null) || {
+        echo "Not in a git project" >&2
+        return 1
+    }
+    dirname "$toplevel"
+}
+
+setup_vars() {
+    PROJECT_ROOT=$(find_project_root)
+    if [[ -d "$PROJECT_ROOT/.bare" ]]; then
+        GIT_DIR="$PROJECT_ROOT/.bare"
+        MAIN_WORKTREE="$PROJECT_ROOT/main"
+    else
+        GIT_DIR=""
+        MAIN_WORKTREE=$(git worktree list 2>/dev/null | head -1 | awk '{print $1}')
+        [[ -z "$MAIN_WORKTREE" ]] && MAIN_WORKTREE=$(git rev-parse --show-toplevel 2>/dev/null)
+    fi
+}
+
+gcmd() {
+    if [[ -n "$GIT_DIR" ]]; then
+        git -C "$GIT_DIR" "$@"
+    else
+        git -C "$MAIN_WORKTREE" "$@"
+    fi
+}
+
+find_worktree_path() {
+    local name="$1"
+
+    gcmd worktree list --porcelain | awk -v name="$name" '
+        /^worktree / {
+            path = substr($0, 10)
+            basename = path
+            sub(/^.*\//, "", basename)
+
+            if (path == name || basename == name) {
+                print path
+                exit
+            }
+        }
+    '
+}
+
+is_managed_worktree_path() {
+    local worktree_path="$1"
+
+    [[ -n "$worktree_path" ]] &&
+        [[ "$worktree_path" == "$PROJECT_ROOT/"* ]] &&
+        [[ "$worktree_path" != "$PROJECT_ROOT" ]] &&
+        [[ "$worktree_path" != "/" ]]
+}
+
+run_after_worktree_creation_hook() {
+    local worktree_path="$1"
+    local branch="$2"
+    local hook_rel=".enso/after-worktree-creation.sh"
+    local hook_path=""
+
+    if [[ -f "$PROJECT_ROOT/$hook_rel" ]]; then
+        hook_path="$PROJECT_ROOT/$hook_rel"
+    elif [[ -n "${MAIN_WORKTREE:-}" && -f "$MAIN_WORKTREE/$hook_rel" ]]; then
+        hook_path="$MAIN_WORKTREE/$hook_rel"
+    fi
+
+    [[ -z "$hook_path" ]] && return 0
+
+    echo "Running hook: $hook_rel"
+
+    if [[ -x "$hook_path" ]]; then
+        (cd "$PROJECT_ROOT" && "$hook_path" "$worktree_path" "$branch" "$PROJECT_ROOT")
+    else
+        (cd "$PROJECT_ROOT" && bash "$hook_path" "$worktree_path" "$branch" "$PROJECT_ROOT")
+    fi
+}
+
+usage() {
+    cat <<EOF2
+Usage: wt <command> [args]
+
+Commands:
+    init <url> [dir]  Clone as bare repo and set up main worktree
+    add <branch>      Create worktree for branch
+    rm <name>...      Remove one or more worktrees
+    ls                List all worktrees
+    cd                Interactive worktree selection (requires fzf)
+    prune             Clean up stale worktree references
+
+Examples:
+    wt init git@github.com:user/repo.git my-project
+    wt add feature-branch
+    wt add origin/colleague-branch
+    wt rm feature-branch
+    wt cd
+EOF2
+}
+
+cmd_init() {
+    local url="${1:-}"
+    local dir="${2:-$(basename "$url" .git)}"
+
+    [[ -z "$url" ]] && {
+        echo "Usage: wt init <url> [dir]" >&2
+        exit 1
+    }
+    [[ -d "$dir/.bare" ]] && {
+        echo "Already initialized: $dir" >&2
+        exit 1
+    }
+
+    mkdir -p "$dir" && cd "$dir"
+
+    git clone --bare "$url" .bare
+    git -C .bare config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+    git -C .bare fetch origin
+
+    git -C .bare remote set-head origin --auto 2>/dev/null
+    local default_branch
+    default_branch=$(git -C .bare symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's|refs/remotes/origin/||') || default_branch="main"
+
+    git -C .bare worktree add ../main "$default_branch"
+
+    echo ""
+    echo "Ready: $(pwd)"
+    echo "  cd $(pwd)/main"
+}
+
+cmd_add() {
+    local branch_input="${1:-}"
+    [[ -z "$branch_input" ]] && {
+        echo "Usage: wt add <branch>" >&2
+        exit 1
+    }
+
+    setup_vars
+
+    echo "Fetching..."
+    gcmd fetch -p --quiet
+
+    local branch="${branch_input#origin/}"
+    local worktree_name="${branch//\//-}"
+    local worktree_path="$PROJECT_ROOT/$worktree_name"
+
+    [[ -d "$worktree_path" ]] && {
+        echo "Worktree already exists: $worktree_path" >&2
+        exit 1
+    }
+
+    local local_exists
+    local remote_exists
+    local_exists=$(gcmd branch --list "$branch" | wc -l | tr -d ' ')
+    remote_exists=$(gcmd branch -r --list "origin/$branch" | wc -l | tr -d ' ')
+
+    if [[ "$local_exists" -gt 0 ]]; then
+        echo "Using local branch: $branch"
+        gcmd worktree add "$worktree_path" "$branch"
+    elif [[ "$remote_exists" -gt 0 ]]; then
+        echo "Creating local branch from: origin/$branch"
+        gcmd worktree add "$worktree_path" -b "$branch" "origin/$branch"
+    else
+        echo "Creating new branch: $branch"
+        gcmd worktree add "$worktree_path" -b "$branch"
+    fi
+
+    cd "$worktree_path"
+
+    if [[ -d "$MAIN_WORKTREE" ]]; then
+        for f in .env .env.local .env.development.local .envrc .python-version; do
+            [[ -f "$MAIN_WORKTREE/$f" ]] && cp "$MAIN_WORKTREE/$f" . 2>/dev/null || true
+        done
+
+        [[ -d "$MAIN_WORKTREE/.serena" ]] && ln -sf "$MAIN_WORKTREE/.serena" .serena
+
+        # Tracked .claude content comes from the checkout (some entries are
+        # symlinks into .agents/). Only share the untracked local settings.
+        if [[ -f "$MAIN_WORKTREE/.claude/settings.local.json" ]]; then
+            mkdir -p .claude
+            ln -sfn "$MAIN_WORKTREE/.claude/settings.local.json" .claude/settings.local.json
+        fi
+        [[ -f "$MAIN_WORKTREE/CLAUDE.local.md" ]] && cp "$MAIN_WORKTREE/CLAUDE.local.md" .
+    fi
+
+    local direnv_log
+    direnv_log=$(mktemp)
+    if command -v direnv &>/dev/null; then
+        direnv allow 2>/dev/null || true
+        eval "$(direnv export bash 2>"$direnv_log")" || true
+        if grep -q "Evaluating current devShell failed" "$direnv_log"; then
+            echo "direnv failed to load the dev shell:" >&2
+            grep -v '^.\[0mdirenv: export' "$direnv_log" >&2
+            rm -f "$direnv_log"
+            exit 1
+        fi
+    fi
+
+    if [[ -f "package.json" ]]; then
+        echo "Installing dependencies..."
+        # The lockfile decides the package manager; never fall back to another one.
+        if [[ -f "bun.lock" || -f "bun.lockb" ]]; then
+            command -v bun &>/dev/null || { echo "bun.lock found but bun is not on PATH" >&2; exit 1; }
+            bun install --silent
+            bun prepare 2>/dev/null || true
+        elif [[ -f "pnpm-lock.yaml" ]]; then
+            pnpm install --silent
+        else
+            npm install --silent
+        fi
+
+        # .envrc may need node_modules (harness migrations); evaluate it afresh.
+        if command -v direnv &>/dev/null; then
+            direnv exec . true 2>"$direnv_log" || true
+            grep -v '^.\[0mdirenv:' "$direnv_log" >&2 || true
+        fi
+    fi
+    rm -f "$direnv_log"
+
+    run_after_worktree_creation_hook "$worktree_path" "$branch"
+
+    echo ""
+    echo "Ready: $worktree_path"
+    echo "  cd $worktree_path"
+}
+
+cmd_rm() {
+    [[ $# -eq 0 ]] && {
+        echo "Usage: wt rm <name>..." >&2
+        exit 1
+    }
+
+    setup_vars
+
+    for name in "$@"; do
+        local worktree_path
+        worktree_path=$(find_worktree_path "$name")
+
+        [[ -z "$worktree_path" ]] && {
+            worktree_path="$PROJECT_ROOT/$name"
+            [[ ! -d "$worktree_path" ]] && {
+                echo "Worktree not found: $name" >&2
+                continue
+            }
+        }
+
+        is_managed_worktree_path "$worktree_path" || {
+            echo "Refusing to remove path outside managed worktree root: $worktree_path" >&2
+            continue
+        }
+
+        [[ "$worktree_path" == "$MAIN_WORKTREE" ]] && {
+            echo "Cannot remove main worktree" >&2
+            continue
+        }
+
+        echo "Removing: $worktree_path"
+        if ! gcmd worktree remove "$worktree_path" --force 2>/dev/null; then
+            [[ -d "$worktree_path/.git" || -f "$worktree_path/.git" ]] || {
+                echo "Refusing to remove non-worktree path: $worktree_path" >&2
+                continue
+            }
+            rm -rf "$worktree_path"
+        fi
+    done
+    gcmd worktree prune
+    echo "Done"
+}
+
+cmd_ls() {
+    setup_vars
+
+    echo "Worktrees in $PROJECT_ROOT:"
+    echo ""
+    gcmd worktree list | while read -r line; do
+        echo "$line" | grep -q "(bare)" && continue
+
+        local path
+        local name
+        local branch
+        local status=""
+
+        path=$(echo "$line" | awk '{print $1}')
+        name=$(basename "$path")
+        branch=$(echo "$line" | grep -o '\[.*\]' | tr -d '[]' || true)
+        [[ -z "$branch" ]] && branch="detached"
+
+        echo "$line" | grep -q "detached" && status=" (detached)"
+        echo "$line" | grep -q "prunable" && status=" (orphaned)"
+
+        if [[ "$path" == "$MAIN_WORKTREE" ]]; then
+            echo "* $name [$branch]"
+        else
+            echo "  $name [$branch]$status"
+        fi
+    done
+}
+
+cmd_cd() {
+    setup_vars
+
+    command -v fzf &>/dev/null || {
+        echo "fzf required for interactive selection" >&2
+        cmd_ls
+        exit 1
+    }
+
+    local selected
+    selected=$(gcmd worktree list | grep -v '(bare)' | fzf --height=40% --reverse --prompt="Select worktree: " | awk '{print $1}' || true)
+
+    [[ -n "$selected" ]] && echo "$selected"
+}
+
+cmd_prune() {
+    setup_vars
+    gcmd worktree prune -v
+}
+
+case "${1:-}" in
+init)
+    shift
+    cmd_init "$@"
+    ;;
+add)
+    shift
+    cmd_add "$@"
+    ;;
+rm | remove)
+    shift
+    cmd_rm "$@"
+    ;;
+ls | list) cmd_ls ;;
+cd) cmd_cd ;;
+prune) cmd_prune ;;
+-h | --help | "") usage ;;
+*)
+    if [[ "$1" =~ ^[a-zA-Z] ]]; then
+        cmd_add "$1"
+    else
+        usage
+        exit 1
+    fi
+    ;;
+esac

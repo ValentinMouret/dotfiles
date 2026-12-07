@@ -259,16 +259,6 @@
   ("C-t" . set-rectangular-region-anchor)
   ("C-z" . mc/mark-next-like-this))
 
-(defun vm/dired-sidebar-normalize-windows (&rest _)
-  "Normalize the frame after hiding the Dired sidebar."
-  (when (one-window-p)
-    (delete-other-windows)))
-
-(defun vm/dired-sidebar-jump-to-sidebar ()
-  "Jump to the leftmost window (typically the sidebar)."
-  (interactive)
-  (select-window (frame-first-window)))
-
 (defun vm/dired-sidebar-jump-to-main ()
   "Jump from sidebar to the main editing window."
   (interactive)
@@ -282,12 +272,7 @@
   :custom
   (dired-sidebar-theme 'nerd)
   (dired-sidebar-width 35)
-  (dired-sidebar-should-follow-file nil)
-  :config
-  (unless (advice-member-p #'vm/dired-sidebar-normalize-windows
-                           'dired-sidebar-hide-sidebar)
-    (advice-add 'dired-sidebar-hide-sidebar
-                :after #'vm/dired-sidebar-normalize-windows)))
+  (dired-sidebar-should-follow-file nil))
 
 (use-package imenu-list
   :bind ("C-c I" . imenu-list-smart-toggle)
@@ -296,6 +281,12 @@
   (imenu-list-auto-resize t)
   (imenu-list-position 'left)
   (imenu-list-size 30))
+
+(defun vm/auth-source-password (host)
+  "Return the first auth-source secret for HOST, or signal a clear error."
+  (require 'auth-source)
+  (or (auth-source-pick-first-password :host host)
+      (user-error "No credentials for %s in the auth source" host)))
 
 ;; AI
 (use-package gptel
@@ -309,18 +300,18 @@
 
   (gptel-make-openai "OpenAI"
     :stream t
-    :key (auth-source-pick-first-password :host "openai.com"))
+    :key (lambda () (vm/auth-source-password "openai.com")))
 
   (gptel-make-anthropic "Claude"
     :stream t
-    :key (auth-source-pick-first-password :host "anthropic.com")))
+    :key (lambda () (vm/auth-source-password "anthropic.com"))))
 
 ;; Run Emacs in server mode.
 ;; This allows other programs to use it using the `EDITOR' environment variable.
 (unless (or noninteractive
             (and (fboundp 'server-running-p) (server-running-p))
             (daemonp)
-            (boundp 'server-process))
+            (bound-and-true-p server-process))
   (server-start))
 
 ;; Visual undo tree using Emacs's built-in undo system.

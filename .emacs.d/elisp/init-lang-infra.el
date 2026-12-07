@@ -52,7 +52,7 @@
 
 (with-eval-after-load 'eglot
   (add-to-list 'eglot-server-programs
-               '(terraform-ts-mode . ("terraform-ls" "serve"))))
+               '((terraform-mode terraform-ts-mode) . ("terraform-ls" "serve"))))
 
 ;;;; YAML / SQL / Markdown / Misc
 

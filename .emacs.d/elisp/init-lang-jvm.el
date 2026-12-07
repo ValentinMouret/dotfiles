@@ -64,9 +64,16 @@
   :config
   (setq clojure-align-forms-automatically t))
 
+(defun vm/cider-jack-in-babashka ()
+  "Start a Babashka nREPL server and connect CIDER to it."
+  (interactive)
+  (require 'cider)
+  (cider-jack-in-clj (list :project-type 'babashka)))
+
+(global-set-key (kbd "<f12>") #'vm/cider-jack-in-babashka)
+
 (use-package cider
   :commands (cider cider-connect cider-jack-in)
-  :bind (("<f12>" . cider-jack-in-babashka))
   :init
   ;; Prefer clojure-lsp's cross-language xref results when Eglot is active,
   ;; while retaining CIDER as the fallback when no language server is running.
@@ -77,29 +84,6 @@
         cider-auto-select-error-buffer t
         cider-repl-history-file vm/cider-history-file
         cider-repl-wrap-history t)
-
-  (defun cider-jack-in-babashka (&optional project-dir)
-    "Start a Babashka nREPL and connect CIDER to it."
-    (interactive)
-    (let ((project-dir (or project-dir
-                           (when (project-current)
-                             (project-root (project-current)))
-                           default-directory)))
-      (nrepl-start-server-process
-       project-dir
-       "bb --nrepl-server 0"
-       (lambda (server-buffer)
-         (cider-nrepl-connect
-          (list :repl-buffer server-buffer
-                :repl-type 'clj
-                :host (plist-get nrepl-endpoint :host)
-                :port (plist-get nrepl-endpoint :port)
-                :project-dir project-dir
-                :session-name "babashka"
-                :repl-init-function (lambda ()
-                                      (setq-local cljr-suppress-no-project-warning t
-                                                  cljr-suppress-middleware-warnings t)
-                                      (rename-buffer "*babashka-repl*"))))))))
   :hook
   ((cider-mode . clj-refactor-mode)))
 

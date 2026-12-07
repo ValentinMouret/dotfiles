@@ -4,17 +4,30 @@ theme = "nord"
 line-number = "relative"
 cursorline = true
 rulers = [80]
-
-# [editor]
-# bufferline = "multiple"
+bufferline = "multiple"
 
 [keys.normal]
-c = "move_char_left"
-t = "move_visual_line_down"
-s = "move_visual_line_up"
-r = "move_char_right"
-"’" = "select_regex"
-h = "change_selection"
+# Bépo keyboard layout movement keys (replaces hjkl)
+t = "move_char_left"       # was h (left)
+s = "move_visual_line_down"    # was j (down)
+r = "move_visual_line_up"      # was k (up)
+n = "move_char_right"      # was l (right)
+
+# Uppercase Bépo movement keys
+T = "move_char_left"       # was H (left)
+S = "move_visual_line_down"    # was J (down)
+R = "move_visual_line_up"      # was K (up)
+N = "move_char_right"      # was L (right)
+
+# Relocated displaced functions
+"'" = "select_regex"       # was s (select_regex moved from s to ')
+"\"" = "split_selection"   # was S (split_selection moved from S to ")
+h = "change_selection"     # h now available (was move_char_left)
+l = "search_next"          # was n (search_next moved from n to l)
+L = "search_prev"          # was N (search_prev moved from N to L)
+j = "find_till_char"       # was t (find_till_char moved from t to j)
+k = "replace"              # was r (replace moved from r to k)
+K = "replace_with_yanked"  # was R (replace_with_yanked moved from R to K)
 
 [keys.normal."space"]
 "F" = "file_picker_in_current_buffer_directory"

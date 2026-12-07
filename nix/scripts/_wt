@@ -1,0 +1,42 @@
+#compdef wt
+
+_wt() {
+    local -a commands
+    commands=(
+        'init:Clone as bare repo and set up main worktree'
+        'add:Create worktree for branch'
+        'rm:Remove worktree'
+        'ls:List all worktrees'
+        'cd:Interactive worktree selection'
+        'prune:Clean up stale references'
+    )
+
+    _arguments -C \
+        '1: :->command' \
+        '*: :->args'
+
+    case $state in
+        command)
+            _describe 'command' commands
+            ;;
+        args)
+            case $words[2] in
+                init)
+                    _message 'repository URL'
+                    ;;
+                add)
+                    local -a branches
+                    branches=(${(f)"$(git branch -a 2>/dev/null | sed 's/^[* ]*//' | sed 's|remotes/||')"})
+                    _describe 'branch' branches
+                    ;;
+                rm|remove)
+                    local -a worktrees
+                    worktrees=(${(f)"$(git worktree list 2>/dev/null | grep -v '(bare)' | awk '{print $1}' | xargs -n1 basename)"})
+                    _describe 'worktree' worktrees
+                    ;;
+            esac
+            ;;
+    esac
+}
+
+_wt "$@"

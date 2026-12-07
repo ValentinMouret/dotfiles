@@ -8,7 +8,8 @@
 (require 'treesit)
 
 (defconst vm/treesit-language-sources
-  '((c . ("https://github.com/tree-sitter/tree-sitter-c" "v0.23.4"))
+  '((bash . ("https://github.com/tree-sitter/tree-sitter-bash" "v0.23.3"))
+    (c . ("https://github.com/tree-sitter/tree-sitter-c" "v0.23.4"))
     (css . ("https://github.com/tree-sitter/tree-sitter-css" "v0.20.0"))
     (go . ("https://github.com/tree-sitter/tree-sitter-go" "v0.20.0"))
     (hcl . ("https://github.com/tree-sitter-grammars/tree-sitter-hcl" "v1.1.0"))
@@ -46,7 +47,7 @@
                    (css-mode . css-ts-mode)
                    (typescript-mode . typescript-ts-mode)
                    (js-mode . js-ts-mode)
-                   (bash-mode . bash-ts-mode)
+                   (sh-mode . bash-ts-mode)
                    (rust-mode . rust-ts-mode)
                    (json-mode . json-ts-mode)
                    (java-mode . java-ts-mode)

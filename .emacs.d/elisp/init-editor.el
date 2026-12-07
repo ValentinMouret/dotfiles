@@ -59,7 +59,8 @@
 (setq x-use-underline-position-properties nil)
 (setq x-underline-at-descent-line t)
 
-(setq tab-width 2)
+(setq-default indent-tabs-mode nil
+              tab-width 2)
 
 (require 'uniquify)
 
@@ -71,7 +72,8 @@
 (defun reset-buffer-width ()
   "Reset the width of single buffers based on the screen resolution."
   (interactive)
-  (let ((ratio (if (> (display-pixel-width) 1500) 0.6 0.8)))
+  (let* ((px (and (display-graphic-p) (display-pixel-width)))
+         (ratio (if (and (numberp px) (> px 1500)) 0.6 0.8)))
     (setq olivetti-body-width ratio)))
 
 (use-package olivetti
