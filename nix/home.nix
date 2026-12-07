@@ -1,16 +1,9 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 let
-  emacs-overlay = import (fetchTarball {
-    url = "https://github.com/nix-community/emacs-overlay/archive/master.tar.gz";
-    sha256 = "5b263d5788c503a83399c2b54ba87e46fb96b418";
-  });
-  my-emacs = pkgs.emacs29.override {
-    withNativeCompilation = true;
-    withSQLite3 = true;
-    withTreeSitter = true;
-    withWebP = true;
-  };
+  # Standard cached Emacs avoids the failing libgccjit/native-compilation build
+  # on this macOS release. Revisit with a tested toolchain update.
+  my-emacs = pkgs.emacs;
   my-emacs-with-packages = (pkgs.emacsPackagesFor my-emacs).emacsWithPackages (epkgs: with epkgs; [
     pkgs.mu
     vterm
@@ -22,6 +15,10 @@ in
 {
   # Home Manager needs a bit of information about you and the
   # paths it should manage.
+  imports = [ ./home/cli.nix ];
+
+  xdg.configFile."helix/config.toml".source = ./home/helix.toml;
+
   home.username = "valentinmouret";
   # home.homeDirectory = "/Users/valentinmouret";
 
@@ -37,12 +34,8 @@ in
 
   home.packages = with pkgs; [
     emacs-all-the-icons-fonts
-    (aspellWithDicts (d: [d.en d.sv]))
-    ghostscript
-    tetex
-    poppler
+    (aspellWithDicts (d: [ d.en d.sv ]))
     mu
-    wordnet
   ];
 
   # Let Home Manager install and manage itself.
@@ -59,39 +52,67 @@ in
       enableZshIntegration = true;
     };
 
+    difftastic = {
+      enable = true;
+      git.enable = true;
+    };
+
     zsh = {
       enable = true;
       enableCompletion = true;
       history = {
         ignoreAllDups = true;
       };
-      initExtra = builtins.readFile (./.zshrc);
+      envExtra = ''
+        # Prefer declared Nix profiles over bootstrap/system paths in non-login shells.
+        path=(/etc/profiles/per-user/$USER/bin /run/current-system/sw/bin $path)
+        typeset -U path
+      '';
+      profileExtra = ''
+        path=(
+          "$HOME/.npm-packages/bin"
+          /etc/profiles/per-user/$USER/bin
+          /run/current-system/sw/bin
+          /opt/homebrew/bin
+          $path
+          "$HOME/.local/bin"
+        )
+        typeset -U path
+        source "$HOME/.orbstack/shell/init.zsh" 2>/dev/null || :
+      '';
+      initContent = ''
+        function github::clone_repo {
+          local input="$1"
+          input="''${input#https://github.com/}"
+          input="''${input#git@github.com:}"
+          input="''${input%.git}"
+          if [[ "$input" != */* ]]; then
+            echo "Usage: github::clone_repo <owner/repo | github-url>" >&2
+            return 1
+          fi
+          git clone "git@github.com:$input.git" "$HOME/Developer/$input"
+        }
+      '';
     };
 
     nushell = {
       enable = true;
     };
 
-    java = {
-      enable = true;
-    };
-
     git = {
       enable = true;
-      userName = "Valentin Mouret";
-      userEmail = "valentin.mouret@hey.com";
-      extraConfig = {
+
+      settings = {
+        user = {
+          name = "Valentin Mouret";
+          email = "valentin.mouret@hey.com";
+        };
+        init = { defaultBranch = "main"; };
         github = {
           user = "ValentinMouret";
         };
         diff = {
-          navigate = true;
-          light = false;
           colorMoved = "default";
-        };
-        delta = {
-          side-by-side = true;
-          line-numbers = true;
         };
         merge = {
           conflictstyle = "diff3";
