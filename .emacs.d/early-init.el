@@ -15,36 +15,38 @@
 ;;
 ;;; Code:
 
-(defun power (x n)
-  "Raise X to the power of N."
-  (expt x n))
+;; Disable package.el to avoid conflicts with straight.el
+(setq package-enable-at-startup nil)
 
-(defun kilobytes (n)
-  "Return N kilobytes in bytes."
-  (* n (power 10 3)))
+;; Increase the garbage collection threshold to speed up initialization.
+(defvar vm/gc-cons-threshold (* 64 1024 1024)
+  "The value of `gc-cons-threshold' after Emacs startup.")
 
-(defun megabytes (n)
-  "Return N megabytes in bytes."
-  (* n (power 10 6)))
+(setq gc-cons-threshold most-positive-fixnum
+      gc-cons-percentage 0.6)
 
-(defun gigabytes (n)
-  "Return N gigabytes in bytes."
-  (* n (power 10 9)))
+(defun vm/restore-gc-threshold-after-startup ()
+  "Restore the normal GC threshold after initialization."
+  (setq gc-cons-threshold vm/gc-cons-threshold
+        gc-cons-percentage 0.1))
 
-;; Increase the garbage collection threshold to speed up the initilization.
-(defvar better-gc-cons-threshold (megabytes 16))
-
-(setq gc-cons-threshold most-positive-fixnum)
-
-(add-hook 'emacs-startup-hook
-          (lambda ()
-            (setq gc-cons-threshold better-gc-cons-threshold)))
+(add-hook 'emacs-startup-hook #'vm/restore-gc-threshold-after-startup)
 
 ;; Prefer loading newer compiled files
 (setq load-prefer-newer t)
 
 ;; Increase how much is read from processes in a single chunk (default is 4kb).
-(setq read-process-output-max (kilobytes 512))  ; 512kb
+(setq read-process-output-max (* 1024 1024))
+
+;; Disable UI chrome before the initial frame is created to avoid flicker.
+(unless (eq system-type 'darwin)
+  (push '(menu-bar-lines . 0) default-frame-alist))
+(push '(tool-bar-lines . 0) default-frame-alist)
+(push '(vertical-scroll-bars) default-frame-alist)
+(push '(ns-transparent-titlebar . t) default-frame-alist)
+(push '(ns-appearance . dark) default-frame-alist)
+
+(setq inhibit-startup-message t)
 
 ;; Reduce rendering/line scan work by not rendering cursors or regions in
 ;; non-focused windows.
@@ -53,40 +55,23 @@
 
 ;; Disable warnings from the legacy advice API. They aren't useful.
 (setq ad-redefinition-action 'accept)
-(setq warning-suppress-types '((lexical-binding)))
+(add-to-list 'warning-suppress-types '(lexical-binding))
+
+;; Declared by ffap.
+(defvar ffap-machine-p-known)
 
 ;; Don't ping things that look like domain names.
 (setq ffap-machine-p-known 'reject)
 
-;; By default, Emacs "updates" its ui more often than it needs to
-(setq idle-update-delay 1.0)
-
 ;; Font compacting can be very resource-intensive, especially when rendering
-;; icon fonts on Windows. This will increase memory usage.
+;; icon fonts. This will increase memory usage.
 (setq inhibit-compacting-font-caches t)
 
 ;; Allow for shorter responses: "y" for yes and "n" for no.
-(if (boundp 'use-short-answers)
-    (setq use-short-answers t)
-  (advice-add #'yes-or-no-p :override #'y-or-n-p))
+(setq use-short-answers t)
 (defalias #'view-hello-file #'ignore)  ; Never show the hello file
 
-;; LoadPath
-(defun update-to-load-path (folder)
-  "Update FOLDER and its subdirectories to `load-path'."
-  (let ((base folder))
-    (unless (member base load-path)
-      (add-to-list 'load-path base))
-    (dolist (f (directory-files base))
-      (let ((name (concat base "/" f)))
-        (when (and (file-directory-p name)
-                   (not (equal f ".."))
-                   (not (equal f ".")))
-          (unless (member base load-path)
-            (add-to-list 'load-path name)))))))
-
-(update-to-load-path (expand-file-name "elisp" user-emacs-directory))
-;; -LoadPath
+(add-to-list 'load-path (expand-file-name "elisp" user-emacs-directory))
 
 (provide 'early-init)
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

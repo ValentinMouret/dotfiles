@@ -1,0 +1,38 @@
+;; -*- mode: lisp -*-
+
+fundamental-mode
+
+(today (format-time-string "%Y-%m-%d"))
+
+prog-mode
+
+(todo (if (derived-mode-p 'emacs-lisp-mode) ";; " comment-start) "TODO: " p)
+(fixme (if (derived-mode-p 'emacs-lisp-mode) ";; " comment-start) "FIXME: " p)
+
+emacs-lisp-mode
+
+(defun "(defun " p " (" p ")\n  \"" p "\"\n  " r> ")")
+(let "(let ((" p " " p "))\n  " r> ")")
+(up "(use-package " p "\n  :custom\n  " r> ")")
+
+org-mode
+
+(src "#+begin_src " (p "python") "\n" r> "\n#+end_src")
+(quote "#+begin_quote\n" r> "\n#+end_quote")
+(title "#+title: " p n "#+date: " (format-time-string "%Y-%m-%d") n n)
+
+python-base-mode
+
+(def "def " p "(" p ") -> " (p "None") ":\n    " q)
+(cls "class " p ":\n    def __init__(self" p ") -> None:\n        " q)
+(test "def test_" p "() -> None:\n    " q)
+
+typescript-ts-base-mode
+
+(fn "const " p " = (" p ") => {\n  " r> "\n};")
+(log "console.log(" p ");")
+
+go-ts-mode
+
+(err "if err != nil {\n\t" q "\n}")
+(fn "func " p "(" p ") " p " {\n\t" q "\n}")

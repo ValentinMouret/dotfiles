@@ -7,7 +7,7 @@
 ;;
 ;;; Commentary:
 ;;
-;; This file initializes global configurations
+;; This file initializes global configurations.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -16,15 +16,24 @@
 (eval-when-compile
   (require 'init-const))
 
+(dolist (dir (list vm/state-directory
+                   vm/backup-directory
+                   vm/auto-save-directory
+                   vm/url-directory))
+  (make-directory dir t))
+
+(use-package bookmark
+  :straight nil
+  :custom
+  (bookmark-default-file vm/bookmark-file))
+
 (use-package sudo-edit
   :commands (sudo-edit))
 
 ;; Unbind unneeded keys
-(global-set-key (kbd "C-z") nil)
 (global-set-key (kbd "M-z") nil)
 (global-set-key (kbd "M-m") nil)
 (global-set-key (kbd "C-x C-z") nil)
-(global-set-key (kbd "M-/") nil)
 ;; Truncate lines
 (global-set-key (kbd "C-x C-l") #'toggle-truncate-lines)
 ;; Adjust font size like web browsers
@@ -34,97 +43,97 @@
 ;; Move up/down paragraph
 (global-set-key (kbd "M-n") #'forward-paragraph)
 (global-set-key (kbd "M-p") #'backward-paragraph)
-;; -DefBindings
 
-(set-selection-coding-system 'utf-8)
-(prefer-coding-system 'utf-8)
-(set-language-environment "UTF-8")
-(set-default-coding-systems 'utf-8)
-(set-terminal-coding-system 'utf-8)
-(set-keyboard-coding-system 'utf-8)
-(setq locale-coding-system 'utf-8)
-
-;; Treat clipboard input as UTF-8 string first; compound text next, etc.
-(when (display-graphic-p)
-  (setq x-select-request-type '(UTF8_STRING COMPOUND_TEXT TEXT STRING)))
-
-;; EditExp
-;; Remove useless whitespace before saving a file
-(defun delete-trailing-whitespace-except-current-line ()
-  "An alternative to `delete-trailing-whitespace'.
-The original function deletes trailing whitespace of the current line."
-  (interactive)
-  (let ((begin (line-beginning-position))
-        (end (line-end-position)))
-    (save-excursion
-      (when (< (point-min) (1- begin))
-        (save-restriction
-          (narrow-to-region (point-min) (1- begin))
-          (delete-trailing-whitespace)
-          (widen)))
-      (when (> (point-max) (+ end 2))
-        (save-restriction
-          (narrow-to-region (+ end 2) (point-max))
-          (delete-trailing-whitespace)
-          (widen))))))
-
-(defun smart-delete-trailing-whitespace ()
-  "Invoke `delete-trailing-whitespace-except-current-line' on selected major modes only."
-  (unless (member major-mode '(diff-mode))
-    (delete-trailing-whitespace-except-current-line)))
-
-(defun toggle-auto-trailing-ws-removal ()
-  "Toggle trailing whitespace removal."
-  (interactive)
-  (if (member #'smart-delete-trailing-whitespace before-save-hook)
-      (progn
-        (remove-hook 'before-save-hook #'smart-delete-trailing-whitespace)
-        (message "Disabled auto remove trailing whitespace."))
-    (add-hook 'before-save-hook #'smart-delete-trailing-whitespace)
-    (message "Enabled auto remove trailing whitespace.")))
-;; Add to hook during startup
-(add-hook 'before-save-hook #'smart-delete-trailing-whitespace)
+;; Trim trailing whitespace only on edited lines to keep diffs clean.
+(use-package ws-butler
+  :diminish
+  :hook ((prog-mode text-mode conf-mode) . ws-butler-mode))
 
 ;; Replace selection on insert
 (delete-selection-mode 1)
+;; Delete region without adding to kill ring (for backspace on selection)
+(setq delete-active-region t)
+
+;; Delete functions that don't touch kill ring
+(defun vm/delete-word (arg)
+  "Delete forward ARG words without adding to kill ring."
+  (interactive "p")
+  (delete-region (point) (progn (forward-word arg) (point))))
+
+(defun vm/backward-delete-word (arg)
+  "Delete backward ARG words without adding to kill ring."
+  (interactive "p")
+  (delete-region (point) (progn (backward-word arg) (point))))
+
+(global-set-key (kbd "M-d") #'vm/delete-word)
+(global-set-key (kbd "M-DEL") #'vm/backward-delete-word)
+
+;; Disable shift-select (Shift+movement extending region)
+(setq shift-select-mode nil)
+
+;; Enable electric-pair-mode to wrap selections with pairs
+(electric-pair-mode 1)
+
+;; Repeat-mode allows repeating multi-key commands (e.g. C-x o o o)
+(repeat-mode 1)
 
 ;; Map Alt key to Meta
 (setq x-alt-keysym 'meta)
 
 (use-package recentf
-  :ensure nil
+  :straight nil
   :hook (after-init . recentf-mode)
   :custom
-  (recentf-auto-cleanup "05:00am")
+  (recentf-save-file vm/recentf-file)
+  (recentf-auto-cleanup 'never)
   (recentf-max-saved-items 200)
-  (recentf-exclude '((expand-file-name package-user-dir)
-                     ".cache"
-                     ".cask"
-                     ".elfeed"
-                     "bookmarks"
-                     "cache"
-                     "ido.*"
-                     "persp-confs"
-                     "recentf"
-                     "undo-tree-hist"
-                     "url"
-                     "COMMIT_EDITMSG\\'")))
+  (recentf-exclude (list (regexp-quote (expand-file-name package-user-dir))
+                         (regexp-quote vm/state-directory)
+                         ".cache"
+                         ".cask"
+                         ".elfeed"
+                         "cache"
+                         "ido.*"
+                         "persp-confs"
+                         "COMMIT_EDITMSG\\'"))
+  :config
+  (run-at-time nil (* 5 60) 'recentf-cleanup))
 
-;; When buffer is closed, saves the cursor location
-(save-place-mode 1)
+(use-package saveplace
+  :straight nil
+  :init
+  (save-place-mode 1)
+  :custom
+  (save-place-file vm/save-place-file))
+
+;; Save minibuffer history between sessions
+(use-package savehist
+  :straight nil
+  :init
+  (savehist-mode 1)
+  :custom
+  (savehist-file vm/savehist-file)
+  (savehist-additional-variables '(search-ring regexp-search-ring))
+  (savehist-autosave-interval 60))
 
 ;; Set history-length longer
 (setq-default history-length 500)
 
-;; SmallConfigs
-;; Move the backup fies to user-emacs-directory/.backup
-(setq backup-directory-alist `(("." . ,(expand-file-name ".backup" user-emacs-directory))))
+(setq auto-save-file-name-transforms `((".*" ,vm/auto-save-directory t))
+      auto-save-list-file-prefix (expand-file-name ".saves-" vm/auto-save-directory)
+      backup-directory-alist `(("." . ,vm/backup-directory))
+      backup-by-copying t
+      version-control t
+      delete-old-versions t
+      kept-new-versions 20
+      kept-old-versions 5
+      url-cookie-file vm/url-cookie-file)
 
 ;; Ask before killing emacs
 (setq confirm-kill-emacs 'y-or-n-p)
 
-;; Automatically kill all active processes when closing Emacs
-(setq confirm-kill-processes nil)
+;; Confirm before terminating active subprocesses when closing Emacs.
+(setq confirm-kill-processes t)
 
 ;; Turn Off Cursor Alarms
 (setq ring-bell-function 'ignore)
@@ -132,28 +141,22 @@ The original function deletes trailing whitespace of the current line."
 ;; Show Keystrokes in Progress Instantly
 (setq echo-keystrokes 0.1)
 
-;; Don't Lock Files
-(setq-default create-lockfiles nil)
+;; Keep lock files enabled so concurrent Emacs sessions cannot silently
+;; overwrite one another's work.
+(setq-default create-lockfiles t)
 
 ;; Better Compilation
 (setq-default compilation-always-kill t) ; kill compilation process before starting another
-
 (setq-default compilation-ask-about-save nil) ; save all buffers on `compile'
-
 (setq-default compilation-scroll-output t)
-
-;; ad-handle-definition warnings are generated when functions are redefined with `defadvice',
-;; they are not helpful.
-(setq ad-redefinition-action 'accept)
+(add-hook 'compilation-filter-hook #'ansi-color-compilation-filter)
 
 ;; Move Custom-Set-Variables to Different File
-(setq custom-file (concat user-emacs-directory "custom-set-variables.el"))
+(setq custom-file vm/custom-file)
 (load custom-file 'noerror)
 
-;; So Long mitigates slowness due to extremely long lines.
-;; Currently available in Emacs master branch *only*!
-(when (fboundp 'global-so-long-mode)
-  (global-so-long-mode))
+;; Mitigate slowness due to extremely long lines.
+(global-so-long-mode 1)
 
 ;; Add a newline automatically at the end of the file upon save.
 (setq require-final-newline t)

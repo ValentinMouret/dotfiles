@@ -1,55 +1,33 @@
 ;;; init-package.el --- -*- lexical-binding: t -*-
 ;;
 ;; Filename: init-package.el
-;; Description: Initialize Package Management for M-EMACS
+;; Description: Initialize Package Management using straight.el
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;; Commentary:
 ;;
-;; This file initializes packages from melpa using use-package macro
-;; as well as auto-package-update, diminish, gnu-elpa-keyring-update
+;; This file initializes straight.el package manager with use-package
+;; integration. All packages are managed through straight.el for
+;; reproducible builds and better version control.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;; Code:
 
-;; Select the folder to store packages
-;; Comment / Uncomment to use desired sites
-(setq package-user-dir (expand-file-name "elpa" user-emacs-directory)
-      package-archives
-      '(("gnu"   . "https://elpa.gnu.org/packages/")
-        ("melpa" . "https://melpa.org/packages/")
-        ("cselpa" . "https://elpa.thecybershadow.net/packages/")))
-
-(unless (bound-and-true-p package--initialized)
-  (setq package-enable-at-startup nil)          ; To prevent initializing twice
-  (package-initialize))
-
-;; set use-package-verbose to t for interpreted .emacs,
-;; and to nil for byte-compiled .emacs.elc.
-(eval-and-compile
-  (setq use-package-verbose (not (bound-and-true-p byte-compile-current-file))))
-
-;; Install use-package if not installed
-(unless (package-installed-p 'use-package)
-  (package-refresh-contents)
-  (package-install 'use-package))
+;; Work around straight.el autoload cache bug (see #5476) which can evaluate
+;; cached autoloads without lexical-binding and trigger errors like
+;; "Symbol's value as variable is void: symbol".
+(setq straight-cache-autoloads nil)
 
 (eval-and-compile
-  (setq use-package-always-ensure t)
-  (setq use-package-expand-minimally t)
-  (setq use-package-compute-statistics t)
-  (setq use-package-enable-imenu-support t))
-
-(eval-when-compile
-  (require 'use-package)
-  (require 'bind-key))
+  (setq use-package-expand-minimally t
+        use-package-enable-imenu-support t))
 
 (defvar bootstrap-version)
 (let ((bootstrap-file
        (expand-file-name "straight/repos/straight.el/bootstrap.el" user-emacs-directory))
-      (bootstrap-version 6))
+      (bootstrap-version 7))
   (unless (file-exists-p bootstrap-file)
     (with-current-buffer
         (url-retrieve-synchronously
@@ -59,26 +37,42 @@
       (eval-print-last-sexp)))
   (load bootstrap-file nil 'nomessage))
 
-(setq package-enable-at-startup nil)
-(straight-use-package 'use-package)
+;; Tell straight.el which packages are provided by Emacs itself.  Registering
+;; these before any third-party recipe prevents dependencies from replacing
+;; the built-in copies.
+(dolist (pkg '(use-package bind-key project flymake xref eldoc eglot jsonrpc
+               external-completion org which-key))
+  (straight-use-package `(,pkg :type built-in)))
+
+(require 'use-package)
 (setq straight-use-package-by-default t)
 
-(use-package auto-package-update
-  :if (not (daemonp))
+;; Load shell environment early so `executable-find' works during init.
+(use-package exec-path-from-shell
+  :if (eq system-type 'darwin)
   :custom
-  (auto-package-update-interval 7) ;; in days
-  (auto-package-update-prompt-before-update t)
-  (auto-package-update-delete-old-versions t)
-  (auto-package-update-hide-results t)
+  (exec-path-from-shell-variables
+   '("PATH" "MANPATH" "SSH_AUTH_SOCK" "GOOGLE_APPLICATION_CREDENTIALS"))
   :config
-  (auto-package-update-maybe))
+  (when (or (daemonp) (memq window-system '(mac ns)))
+    (exec-path-from-shell-initialize)))
+
+;; Keep package state files out of ~/.emacs.d root.
+(use-package no-littering
+  :demand t
+  :init
+  (setq no-littering-etc-directory (expand-file-name "etc/" user-emacs-directory)
+        no-littering-var-directory (expand-file-name "var/" user-emacs-directory)))
 
 (use-package diminish)
 
-(defun recompile-source ()
-  "Recompiles sources as they sometimes get stuck."
+;; Helper function to update straight packages
+(defun straight-update-all ()
+  "Update, rebuild, and freeze all straight.el packages."
   (interactive)
-  (byte-recompile-directory package-user-dir nil 'force))
+  (straight-pull-all)
+  (straight-rebuild-all)
+  (straight-freeze-versions))
 
 (provide 'init-package)
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

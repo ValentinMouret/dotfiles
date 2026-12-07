@@ -1,0 +1,107 @@
+;;; openai-inspired-theme.el --- A calm dark theme -*- lexical-binding: t; -*-
+
+;; Inspired by OpenAI's restrained charcoal, cream, and green palette.
+;; This is an independent theme and is not affiliated with OpenAI.
+
+;;; Commentary:
+
+;; Add this file's directory to `custom-theme-load-path', then run
+;; `M-x load-theme RET openai-inspired RET'.  For example, in init.el:
+;; (add-to-list 'custom-theme-load-path "/path/to/theme/directory/")
+;; (load-theme 'openai-inspired t)
+
+;;; Code:
+
+(deftheme openai-inspired "A calm charcoal theme with soft green accents.")
+
+(let ((bg       "#202123")
+      (bg-alt   "#2b2c30")
+      (bg-soft  "#34363b")
+      (fg       "#eceae4")
+      (fg-dim   "#b4b8b2")
+      (muted    "#8e9690")
+      (green    "#a5d6a7")
+      (green-bg "#244138")
+      (teal     "#83c7b4")
+      (blue     "#9fc8e8")
+      (yellow   "#e6c889")
+      (orange   "#e9ad87")
+      (red      "#e6a19e")
+      (purple   "#c5b0df"))
+  (custom-theme-set-faces
+   'openai-inspired
+   `(default ((t (:background ,bg :foreground ,fg))))
+   `(cursor ((t (:background ,green))))
+   `(fringe ((t (:background ,bg :foreground ,muted))))
+   `(region ((t (:background ,green-bg :extend t))))
+   `(secondary-selection ((t (:background ,bg-soft :extend t))))
+   `(highlight ((t (:background ,bg-soft :extend t))))
+   `(hl-line ((t (:background ,bg-alt :extend t))))
+   `(vertical-border ((t (:foreground ,bg-soft))))
+   `(window-divider ((t (:foreground ,bg-soft))))
+   `(minibuffer-prompt ((t (:foreground ,green :weight bold))))
+   `(mode-line ((t (:background ,bg-soft :foreground ,fg :box nil))))
+   `(mode-line-inactive ((t (:background ,bg-alt :foreground ,muted :box nil))))
+   `(header-line ((t (:background ,bg-alt :foreground ,fg-dim :box nil))))
+   `(line-number ((t (:foreground ,muted :background ,bg))))
+   `(line-number-current-line ((t (:foreground ,fg :background ,bg-alt :weight bold))))
+   `(show-paren-match ((t (:background ,green-bg :foreground ,green :weight bold))))
+   `(show-paren-mismatch ((t (:background ,red :foreground ,bg :weight bold))))
+   `(isearch ((t (:background ,green :foreground ,bg :weight bold))))
+   `(lazy-highlight ((t (:background ,bg-soft :foreground ,yellow))))
+   `(match ((t (:background ,green-bg :foreground ,green))))
+   `(shadow ((t (:foreground ,muted))))
+   `(link ((t (:foreground ,blue :underline t))))
+   `(error ((t (:foreground ,red :weight bold))))
+   `(warning ((t (:foreground ,yellow :weight bold))))
+   `(success ((t (:foreground ,green :weight bold))))
+   `(font-lock-builtin-face ((t (:foreground ,teal))))
+   `(font-lock-comment-face ((t (:foreground ,muted :slant italic))))
+   `(font-lock-comment-delimiter-face ((t (:foreground ,muted))))
+   `(font-lock-constant-face ((t (:foreground ,orange))))
+   `(font-lock-doc-face ((t (:foreground ,fg-dim))))
+   `(font-lock-function-name-face ((t (:foreground ,blue))))
+   `(font-lock-keyword-face ((t (:foreground ,purple :weight semi-bold))))
+   `(font-lock-negation-char-face ((t (:foreground ,red))))
+   `(font-lock-preprocessor-face ((t (:foreground ,teal))))
+   `(font-lock-regexp-grouping-backslash ((t (:foreground ,yellow))))
+   `(font-lock-regexp-grouping-construct ((t (:foreground ,yellow))))
+   `(font-lock-string-face ((t (:foreground ,green))))
+   `(font-lock-type-face ((t (:foreground ,yellow))))
+   `(font-lock-variable-name-face ((t (:foreground ,fg))))
+   `(font-lock-warning-face ((t (:foreground ,red :weight bold))))
+   `(completions-common-part ((t (:foreground ,green :weight bold))))
+   `(completions-first-difference ((t (:foreground ,yellow :weight bold))))
+   `(completion-preview ((t (:foreground ,muted))))
+   `(company-tooltip ((t (:background ,bg-alt :foreground ,fg))))
+   `(company-tooltip-selection ((t (:background ,green-bg :foreground ,fg))))
+   `(corfu-default ((t (:background ,bg-alt :foreground ,fg))))
+   `(corfu-current ((t (:background ,green-bg :foreground ,fg))))
+   `(orderless-match-face-0 ((t (:foreground ,green :weight bold))))
+   `(vertico-current ((t (:background ,green-bg))))
+   `(diff-added ((t (:background ,green-bg :foreground ,green))))
+   `(diff-removed ((t (:background "#422d30" :foreground ,red))))
+   `(diff-changed ((t (:background "#443b2c" :foreground ,yellow))))
+   `(magit-diff-added ((t (:background ,green-bg :foreground ,green))))
+   `(magit-diff-removed ((t (:background "#422d30" :foreground ,red))))
+   `(org-level-1 ((t (:foreground ,green :weight bold :height 1.2))))
+   `(org-level-2 ((t (:foreground ,blue :weight bold :height 1.1))))
+   `(org-level-3 ((t (:foreground ,purple :weight bold))))
+   `(org-block ((t (:background ,bg-alt :foreground ,fg))))
+   `(org-code ((t (:foreground ,teal))))
+   `(org-verbatim ((t (:foreground ,yellow))))
+   `(org-link ((t (:foreground ,blue :underline t))))
+   `(org-todo ((t (:foreground ,orange :weight bold))))
+   `(org-done ((t (:foreground ,green :weight bold))))
+   `(markdown-header-face-1 ((t (:foreground ,green :weight bold :height 1.2))))
+   `(markdown-header-face-2 ((t (:foreground ,blue :weight bold :height 1.1))))
+   `(markdown-code-face ((t (:background ,bg-alt :foreground ,teal))))
+   `(markdown-link-face ((t (:foreground ,blue :underline t))))))
+
+;;;###autoload
+(when (and load-file-name (boundp 'custom-theme-load-path))
+  (add-to-list 'custom-theme-load-path (file-name-directory load-file-name)))
+
+(provide-theme 'openai-inspired)
+
+;;; openai-inspired-theme.el ends here
