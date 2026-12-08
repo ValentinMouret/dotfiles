@@ -33,6 +33,7 @@
   ];
 
   programs = {
+    man.enable = true;
     # Secretive holds the signing key; signing goes through ssh-keygen.
     git.signing = {
       key = "/Users/valentinmouret/.ssh/github.pub";
