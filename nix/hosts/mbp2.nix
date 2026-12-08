@@ -108,6 +108,10 @@
       extraFlags = [ "--force-cleanup" ];
     };
     taps = [
+      {
+        name = "kaeden/tap";
+        clone_target = "https://tangled.org/kaeden.codes/homebrew-tap";
+      }
       "steipete/tap"
       "anomalyco/tap"
     ];
@@ -126,6 +130,7 @@
     casks = [
       "anomalyco/tap/hex"
       "chatgpt"
+      "kaeden/tap/airband"
       "lm-studio"
       "middleclick"
       "obsidian"
