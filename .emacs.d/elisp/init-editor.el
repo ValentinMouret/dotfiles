@@ -25,14 +25,14 @@
 (global-prettify-symbols-mode 1)
 
 (defun add-pretty-lambda ()
-  "Make some word or string show as pretty Unicode symbols.  See https://unicodelookup.com for more."
-  (setq prettify-symbols-alist
-        '(("lambda" . 955)
-          ("delta" . 120517)
-          ("epsilon" . 120518)
-          ("->" . 8594)
-          ("<=" . 8804)
-          (">=" . 8805))))
+  "Add common pretty Unicode symbols to `prettify-symbols-alist'."
+  (dolist (pair '(("lambda" . ?λ)
+                  ("delta" . ?𝛿)
+                  ("epsilon" . ?𝜀)
+                  ("->" . ?→)
+                  ("<=" . ?≤)
+                  (">=" . ?≥)))
+    (add-to-list 'prettify-symbols-alist pair)))
 (add-hook 'prog-mode-hook #'add-pretty-lambda)
 (add-hook 'org-mode-hook #'add-pretty-lambda)
 
