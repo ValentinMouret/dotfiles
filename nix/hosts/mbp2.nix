@@ -19,6 +19,7 @@
   ];
 
   environment.systemPackages = with pkgs; [
+    antigravity-cli
     babashka
     bat
     clojure
