@@ -45,6 +45,7 @@
 (push '(vertical-scroll-bars) default-frame-alist)
 (push '(ns-transparent-titlebar . t) default-frame-alist)
 (push '(ns-appearance . dark) default-frame-alist)
+(push '(font . "JetBrainsMono Nerd Font-14") default-frame-alist)
 
 (setq inhibit-startup-message t)
 

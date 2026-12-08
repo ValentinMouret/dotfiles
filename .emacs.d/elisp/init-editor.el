@@ -52,10 +52,6 @@
                 eat-mode-hook))
   (add-hook mode #'vm/disable-line-numbers))
 
-(when (member "JetBrainsMono Nerd Font" (font-family-list))
-  (set-frame-font "JetBrainsMono Nerd Font 14" nil t))
-(setq font-use-system-font t)
-(setq mac-allow-anti-aliasing t)  ; For macOS
 (setq x-use-underline-position-properties nil)
 (setq x-underline-at-descent-line t)
 
