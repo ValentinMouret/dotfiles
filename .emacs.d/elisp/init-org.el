@@ -12,8 +12,6 @@
   :bind
   (("C-c a" . org-agenda)
    :map org-mode-map
-   ("C-c C-," . vm/org-insert-src-block)
-   ("C-c C-;" . vm/org-insert-quote-block)
    ("C-c n I" . org-id-get-create)
    ("C-S-n" . org-forward-heading-same-level)
    ("C-S-p" . org-backward-heading-same-level)
@@ -21,6 +19,9 @@
    ("C-S-b" . org-up-element))
   :custom
   (org-directory vm/notes-directory)
+  (org-agenda-files (seq-filter #'file-directory-p
+                                (list vm/notes-directory
+                                      (expand-file-name "Journal" vm/notes-directory))))
   (org-agenda-start-with-log-mode t)
   (org-log-done 'time)
   (org-log-into-drawer nil)
@@ -29,15 +30,14 @@
   (org-id-track-globally t)
   (org-id-link-to-org-use-id 'create-if-interactive)
   (org-id-locations-file vm/org-id-locations-file)
+  (org-todo-keywords
+   ;; The pipe `|' signifies that entries to the right are completed states.
+   '((sequence "BACKLOG(b)" "TODO(t)" "ACTIVE(a)" "|" "DONE(d!)")))
+  (org-habit-graph-column 60)
   :config
   (require 'org-id)
-
-  (defun vm/notes-file-p (file)
-    "Return non-nil when FILE lives under `vm/notes-directory'."
-    (and file
-         (file-exists-p file)
-         (file-in-directory-p (file-truename file)
-                              (file-truename vm/notes-directory))))
+  (require 'org-habit)
+  (add-to-list 'org-modules 'org-habit)
 
   (defun vm/org-notes-files ()
     "Return all Org files under `vm/notes-directory'."
@@ -50,72 +50,11 @@
     (let ((files (vm/org-notes-files)))
       (setq org-id-extra-files files)
       (org-id-update-id-locations files t)
-      (message "Rebuilt org-id locations for %d files" (length files))))
-
-  (defun vm/org-insert-src-block (lang)
-    "Insert an org-mode source code block."
-    (interactive
-     (list (completing-read "Language: "
-                            '("python" "typescript" "javascript" "emacs-lisp"
-                              "bash" "sh" "go" "rust" "sql" "json" "yaml"
-                              "markdown" "html" "css" "java" "scala" "clojure"
-                              "elm")
-                            nil nil nil nil "python")))
-    (insert (format "#+begin_src %s\n\n#+end_src" lang))
-    (forward-line -1))
-
-  (defun vm/org-insert-quote-block ()
-    "Insert an org-mode quote block."
-    (interactive)
-    (insert "#+begin_quote\n\n#+end_quote")
-    (forward-line -1))
-
-  (defun vm/org-refresh-agenda-files ()
-    "Keep `org-agenda-files' aligned with the local notes structure."
-    (interactive)
-    (let* ((notes vm/notes-directory)
-           (journal (expand-file-name "Journal" notes))
-           (directories nil)
-           files)
-      (setq org-directory notes)
-      (when (file-directory-p notes)
-        (push notes directories))
-      (when (file-directory-p journal)
-        (push journal directories))
-      (dolist (dir (nreverse directories))
-        (dolist (file (directory-files dir t org-agenda-file-regexp))
-          (when (file-readable-p file)
-            (push (file-truename file) files))))
-      (setq org-agenda-files (delete-dups (nreverse files)))))
-
-  (defun vm/file-tracked-p (file files)
-    "Return non-nil when FILE refers to one of FILES."
-    (seq-some (lambda (known-file)
-                (file-equal-p file known-file))
-              files))
-
-  (defun vm/org-maybe-refresh-agenda-files ()
-    "Refresh `org-agenda-files' when visiting an untracked note."
-    (when-let ((file (buffer-file-name)))
-      (when (and (vm/notes-file-p file)
-                 (not (vm/file-tracked-p file org-agenda-files)))
-        (vm/org-refresh-agenda-files))))
-
-  (vm/org-refresh-agenda-files)
-  (add-hook 'org-mode-hook #'vm/org-maybe-refresh-agenda-files)
-  (setq org-todo-keywords
-        ;; The pipe `|' signifies that entries to the right are completed states.
-        '((sequence "BACKLOG(b)" "TODO(t)" "ACTIVE(a)" "|" "DONE(d!)")))
-
-  (require 'org-habit)
-  (add-to-list 'org-modules 'org-habit)
-
-  (setq org-habit-graph-column 60))
+      (message "Rebuilt org-id locations for %d files" (length files)))))
 
 (use-package org-roam
   :after org
   :init
-  (setq org-roam-v2-ack t)
   (setq org-roam-directory (file-truename vm/notes-directory))
   (setq org-roam-dailies-directory "Journal")
 
@@ -165,6 +104,8 @@
 
 (use-package org-modern
   :after org
+  :custom
+  (org-modern-fold-stars '(("▶" . "▼") ("▷" . "▽") ("▸" . "▾") ("▹" . "▿")))
   :hook ((org-mode . org-modern-mode)
          (org-agenda-finalize . org-modern-agenda)))
 
